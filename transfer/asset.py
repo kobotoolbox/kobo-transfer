@@ -18,7 +18,12 @@ def get_src_asset_details(config_src):
 
     deployed_versions = asset_data['deployed_versions']['results']
     files = [
-        {'url': f['content'], 'metadata': f['metadata']}
+        {
+            'url': f['content'],
+            'metadata': f['metadata'],
+            'file_type': f['file_type'],
+            'description': f['description'],
+        }
         for f in asset_data['files']
     ]
 
@@ -83,7 +88,7 @@ def deploy_all_versions(config_src, config_dest, deployed_versions):
 
 def transfer_asset_media(config_src, config_dest, files):
     '''
-    Transfer all form media from `src` to `dest`
+    Transfer all form media and map layers from `src` to `dest`
     '''
     if not files:
         return
@@ -103,9 +108,12 @@ def transfer_asset_media(config_src, config_dest, files):
         # Encode file content to base64
         file_content = res.content
         encoded_file = base64.b64encode(file_content).decode('utf-8')
+        # Map layers allow other formats than form media, e.g. KML, and their
+        # description is the name shown on the map
+        is_map_layer = file['file_type'] == 'map_layer'
         data = {
-            'description': 'default',
-            'file_type': 'form_media',
+            'description': file['description'] if is_map_layer else 'default',
+            'file_type': 'map_layer' if is_map_layer else 'form_media',
             'metadata': json.dumps(file['metadata']),
             'base64Encoded': f"data:{file['metadata']['mimetype']};base64,"
             + encoded_file,
@@ -123,7 +131,7 @@ def transfer_asset(config):
     config_dest = config.dest
 
     _, deployed_versions, files = get_src_asset_details(config_src=config_src)
-    print(f'💼 Transferring all {len(files)} form media files')
+    print(f'💼 Transferring all {len(files)} form media and map layer files')
     transfer_asset_media(config_src, config_dest, files)
     print(
         f'📨 Transferring and deploying all {len(deployed_versions)} versions'
